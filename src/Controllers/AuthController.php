@@ -3,11 +3,12 @@
 namespace Slowlyo\OwlAdmin\Controllers;
 
 use Slowlyo\OwlAdmin\Admin;
-use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Slowlyo\OwlAdmin\Support\Captcha;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 use Slowlyo\OwlAdmin\Services\AdminUserService;
 
@@ -20,6 +21,12 @@ class AuthController extends AdminController
 
     public function login(Request $request)
     {
+        $username = $this->normalizedLoginUsername($request);
+
+        if ($username !== '' && $this->loginThrottled($request, $username)) {
+            return $this->response()->fail(admin_trans('admin.login_throttled'));
+        }
+
         if (Admin::config('admin.auth.login_captcha')) {
             $sysCaptcha = $request->input('sys_captcha');
             $captcha    = $request->input('captcha');
@@ -66,8 +73,12 @@ class AuthController extends AdminController
                 /** @var \Slowlyo\OwlAdmin\Models\AdminUser $user */
                 $token = $user->createToken($prefix . 'admin')->plainTextToken;
 
+                $this->clearLoginAttempts($request, $username);
+
                 return $this->response()->success(compact('token'), admin_trans('admin.login_successful'));
             }
+
+            $this->hitLoginAttempts($request, $username);
 
             abort(Response::HTTP_BAD_REQUEST, admin_trans('admin.login_failed'));
         } catch (\Exception $e) {
@@ -246,6 +257,91 @@ JS,
         }
 
         return $this->response()->successMessage();
+    }
+
+    protected function normalizedLoginUsername(Request $request): string
+    {
+        $username = $request->input('username');
+
+        if (!is_scalar($username)) {
+            return '';
+        }
+
+        return Str::lower(trim((string) $username));
+    }
+
+    /**
+     * 登录失败的两个计数维度: 用户名 + IP 与用户名 (不限 IP)。
+     *
+     * @return array{ip: string, account: string}
+     */
+    protected function loginThrottleKeys(Request $request, string $username): array
+    {
+        return [
+            'ip'      => 'owl-admin:login:' . $username . '|' . (string) ($request->ip() ?? ''),
+            'account' => 'owl-admin:login-account:' . $username,
+        ];
+    }
+
+    protected function loginThrottleEnabled(): bool
+    {
+        return filter_var(Admin::config('admin.auth.login_throttle', true), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    protected function loginMaxAttempts(): int
+    {
+        return max(0, (int) Admin::config('admin.auth.login_max_attempts', 5));
+    }
+
+    protected function loginAccountMaxAttempts(): int
+    {
+        return max(0, (int) Admin::config('admin.auth.login_account_max_attempts', 20));
+    }
+
+    protected function loginLockoutSeconds(): int
+    {
+        return max(0, (int) Admin::config('admin.auth.login_lockout_minutes', 15)) * 60;
+    }
+
+    protected function loginThrottled(Request $request, string $username): bool
+    {
+        if (!$this->loginThrottleEnabled() || $username === '') {
+            return false;
+        }
+
+        $keys = $this->loginThrottleKeys($request, $username);
+
+        if ($this->loginMaxAttempts() > 0 && RateLimiter::tooManyAttempts($keys['ip'], $this->loginMaxAttempts())) {
+            return true;
+        }
+
+        return $this->loginAccountMaxAttempts() > 0
+            && RateLimiter::tooManyAttempts($keys['account'], $this->loginAccountMaxAttempts());
+    }
+
+    protected function hitLoginAttempts(Request $request, string $username): void
+    {
+        if (!$this->loginThrottleEnabled() || $username === '') {
+            return;
+        }
+
+        $keys = $this->loginThrottleKeys($request, $username);
+        $decaySeconds = $this->loginLockoutSeconds();
+
+        RateLimiter::hit($keys['ip'], $decaySeconds);
+        RateLimiter::hit($keys['account'], $decaySeconds);
+    }
+
+    protected function clearLoginAttempts(Request $request, string $username): void
+    {
+        if ($username === '') {
+            return;
+        }
+
+        $keys = $this->loginThrottleKeys($request, $username);
+
+        RateLimiter::clear($keys['ip']);
+        RateLimiter::clear($keys['account']);
     }
 
     protected function guard(): \Illuminate\Contracts\Auth\Guard|\Illuminate\Contracts\Auth\StatefulGuard

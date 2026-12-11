@@ -13,6 +13,7 @@ return [
     'required'         => ':attribute is required',
     'login_successful' => 'Login Success',
     'login_failed'     => 'Username Or Password Error',
+    'login_throttled'  => 'Too many failed login attempts, please try again later',
     'user_setting'     => 'User Settings',
     'created_at'       => 'Created At',
     'updated_at'       => 'Updated At',

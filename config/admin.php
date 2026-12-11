@@ -45,6 +45,14 @@ return [
     'auth' => [
         // 是否开启验证码
         'login_captcha'    => env('ADMIN_LOGIN_CAPTCHA', true),
+        // 是否开启登录失败限流/锁定, 关闭则恢复未限流时的旧行为
+        'login_throttle'   => env('ADMIN_LOGIN_THROTTLE', true),
+        // 同一用户名 + IP 的登录失败次数上限, 达到后锁定
+        'login_max_attempts' => env('ADMIN_LOGIN_MAX_ATTEMPTS', 5),
+        // 同一用户名 (不限 IP) 的登录失败次数上限, 达到后锁定
+        'login_account_max_attempts' => env('ADMIN_LOGIN_ACCOUNT_MAX_ATTEMPTS', 20),
+        // 登录失败锁定窗口 (分钟)
+        'login_lockout_minutes' => env('ADMIN_LOGIN_LOCKOUT_MINUTES', 15),
         // 是否开启认证
         'enable'           => env('ADMIN_ENABLE_AUTH', true),
         // 是否开启鉴权
