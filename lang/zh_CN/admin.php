@@ -13,6 +13,7 @@ return [
     'required'         => '请填写:attribute',
     'login_successful' => '登录成功',
     'login_failed'     => '用户名或密码错误',
+    'login_throttled'  => '登录失败次数过多，请稍后再试',
     'user_setting'     => '个人设置',
     'created_at'       => '创建时间',
     'updated_at'       => '更新时间',
