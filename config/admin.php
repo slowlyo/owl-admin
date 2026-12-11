@@ -77,6 +77,23 @@ return [
             'file'  => env('ADMIN_UPLOAD_FILE_DIRECTORY', 'files'),
             'rich'  => env('ADMIN_UPLOAD_RICH_DIRECTORY', 'rich'),
         ],
+        // 允许上传的扩展名 (不带点, 大小写不敏感), 可按类型自行扩展/收紧
+        // 注意: 可执行/脚本类后缀 (如 php/phtml/phar/html/svg/js 等) 会被代码硬拒绝,
+        //       即使写入下列清单也不会放行; 图片默认不包含 svg
+        // 旧版已发布的 config 没有此配置时, 代码内建相同默认值兜底
+        'extensions' => [
+            'image'      => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'],
+            'file'       => [
+                'txt', 'csv', 'json', 'log', 'md', 'pdf',
+                'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'rtf', 'odt', 'ods', 'odp', 'epub',
+                'zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz',
+                'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp',
+                'mp3', 'wav', 'ogg', 'flac', 'm4a',
+                'mp4', 'webm', 'mov', 'm4v', 'avi', 'mkv',
+            ],
+            'rich_image' => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'],
+            'rich_video' => ['mp4', 'webm', 'mov', 'm4v'],
+        ],
     ],
 
     'https'                                => env('ADMIN_HTTPS', false),
